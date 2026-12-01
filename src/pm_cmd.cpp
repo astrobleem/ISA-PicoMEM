@@ -3196,8 +3196,9 @@ DBG_PIN_INIT();
 
 // Values sent by the code to the BIOS Initialisation, Just after the Config Load
 PM_Config->B_MAX_PMRAM=MAX_PMRAM;   // Value defined in the makefile.ini
-#if !USE_SPI_PSRAM
-PM_Config->PSRAM_Ext=0;            // Force PSRAM emulated RAM Off
+// RP2350 QMI PSRAM can back ISA RAM without the legacy SPI driver.
+#if !USE_SPI_PSRAM && !USE_RP2350_PSRAM
+PM_Config->PSRAM_Ext=0;            // No PSRAM backend in this build
 #endif
 
 // ************  Init the Pimoroni / PM1.5 PSRAM  ******************
