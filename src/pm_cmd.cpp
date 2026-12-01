@@ -127,6 +127,16 @@ If not, see <https://www.gnu.org/licenses/>.
 
 #if PM2_PMR1
 #include "inputs/pmr_mouse.h"
+#include "inputs/pmr_gamepad.h"
+
+static pmr_gamepad::Input gamepad;
+
+extern "C" void pmr_gamepad_report(uint8_t dev, uint8_t instance, uint8_t x,
+                                    uint8_t y, uint8_t buttons)
+{
+    gamepad.dev = dev; gamepad.instance = instance;
+    gamepad.x = x; gamepad.y = y; gamepad.buttons = buttons;
+}
 #endif
 
 #if USE_USBHOST
@@ -3423,6 +3433,14 @@ for (;;) {
 #endif
 
 #if USE_USBHOST
+#if PM2_PMR1
+  const uint8_t dev = USB_Host_Enabled && joystate_struct.pl_total ? joystate_struct.pl_dev[0] : 0;
+  const uint8_t inst = joystate_struct.pl_inst[0];
+  /* Forget a removed player so a reassigned USB address cannot replay it. */
+  if (dev != gamepad.dev || inst != gamepad.instance) gamepad.dev = 0;
+  pmr_gamepad::publish(PM_DP_RAM + PMR_GAMEPAD_OFFSET, BV_BootCount,
+                       gamepad, dev, inst);
+#endif
 if (USB_Host_Enabled)
  {
   C0_STAGE(1);  // tuh_task() stage

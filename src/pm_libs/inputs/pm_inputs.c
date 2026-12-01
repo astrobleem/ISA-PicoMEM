@@ -8,6 +8,9 @@
 #include "dev_mouse.h"
 #include "inputs/buttons/sp_buttons.h"
 #include "pm_menu.h"
+#if PM2_PMR1
+#include "pmr_gamepad.h"
+#endif
 
 /*
 #define JP_BUTTON_DU (1 << 12)  // D-Up      D-Up      D-Up       Hat
@@ -234,6 +237,14 @@ void router_submit_input(const input_event_t* event) {
             joystate_struct.mode=3;  // Gravis Gamepad
             break;
            }
+#if PM2_PMR1
+        if (find_player_index(event->dev_addr, event->instance) == 0) {
+            uint8_t x = 127, y = 127, ignored;
+            get_joystick_state(event, &x, &y, &ignored);
+            pmr_gamepad_report(event->dev_addr, event->instance, x, y,
+                               event->buttons & 3);
+        }
+#endif
      //   PM_INFO("[PAD] Player %d event, mode %d, pressed buttons 0x%08X\n", find_player_index(event->dev_addr, event->instance)+1, joystate_struct.mode, event->buttons);
         switch (joystate_struct.mode) {
           case 0: // Power-on default, behaves as standard analog
