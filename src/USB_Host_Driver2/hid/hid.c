@@ -14,6 +14,9 @@
 #include "../../../pm_debug.h"
 #include "../../../pm_defines.h"
 #include "../../../qwiic/pm_display.h"
+#if PM2_PMR1
+#include "inputs/pmr_wheel.h"
+#endif
 
 
 // Auth task - called from main loop to handle async operations
@@ -255,6 +258,9 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const* desc_re
 
   dev_type_t dev_type = get_dev_type(dev_addr, instance, desc_report, desc_len);
   devices[dev_addr].instances[instance].type = dev_type;
+#if PM2_PMR1
+  if (dev_type == CONTROLLER_MOUSE) pmr_usb_mouse_mount(dev_addr, instance);
+#endif
 
   // Set device type and defaults
   switch (dev_type)
@@ -346,6 +352,9 @@ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance)
     break;
   }
 
+#if PM2_PMR1
+  pmr_usb_mouse_unmount(dev_addr, instance);
+#endif
   remove_players_by_address(dev_addr, instance);  
   devices[dev_addr].instances[instance].type = CONTROLLER_UNKNOWN;
 }

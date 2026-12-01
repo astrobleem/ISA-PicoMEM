@@ -1,9 +1,13 @@
 // hid_mouse.c
 #include "hid_mouse.h"
+#include <string.h>
 #include "inputs/buttons.h"
 #include "inputs/router/router.h"
 #include "inputs/input_event.h"
 #include "../../../pm_debug.h"
+#if PM2_PMR1
+#include "inputs/pmr_wheel.h"
+#endif
 
 static uint8_t local_x;
 static uint8_t local_y;
@@ -58,8 +62,13 @@ void cursor_movement(int8_t x, int8_t y, int8_t wheel, uint8_t spinner)
 
 // process usb hid input reports
 void process_hid_mouse(uint8_t dev_addr, uint8_t instance, uint8_t const* mouse_report, uint16_t len) {
-  uint32_t buttons;  
-  hid_mouse_report_t const* report = (hid_mouse_report_t const*)mouse_report;
+  uint32_t buttons;
+  if (len < 3) return;
+  /* Boot mice need not supply a wheel or pan byte. Use a padded copy
+     for both the input path and the optional serial-mouse feed. */
+  hid_mouse_report_t data = {0};
+  memcpy(&data, mouse_report, len < sizeof data ? len : sizeof data);
+  hid_mouse_report_t const* report = &data;
   static hid_mouse_report_t prev_report = { 0 };
 
   static bool previous_middle_button = false;
@@ -107,9 +116,7 @@ void process_hid_mouse(uint8_t dev_addr, uint8_t instance, uint8_t const* mouse_
     .dev_addr = dev_addr,
     .instance = instance,
     .type = INPUT_TYPE_MOUSE,
-        .transport = INPUT_TRANSPORT_USB,
-        .transport = INPUT_TRANSPORT_USB,
-        .transport = INPUT_TRANSPORT_USB,
+    .transport = INPUT_TRANSPORT_USB,
     .buttons = buttons,
     .analog = {128, 128, 128, 128, 0, 0},
     .delta_x = local_x,
@@ -118,6 +125,12 @@ void process_hid_mouse(uint8_t dev_addr, uint8_t instance, uint8_t const* mouse_
     .keys = 0
   };
   router_submit_input(&event);
+#if PM2_PMR1
+  pmr_usb_mouse_report(dev_addr, instance, event.delta_x, event.delta_y,
+                      event.delta_wheel, (buttons & 3) |
+                      (report->buttons & MOUSE_BUTTON_MIDDLE ? 4 : 0));
+#endif
+
 
 #if USE_SERMOUSE
   // Feed the serial-mouse UART (COM2) with the raw HID report so it works in

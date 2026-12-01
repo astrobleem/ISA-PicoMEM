@@ -406,7 +406,7 @@ PMB_Stack:    ; ! Used to display the Memory table (DISPLAY_MEM_Bytes)
 ; Guard the ABI region used by the firmware's opt-in PMR1 ring on PicoMEM2.
 TIMES (VARS_OFFS+0xE20)-($-$$) DB 0x55
     DB 64 DUP (0x55)
-; E60h may hold an independently revised PMR1 mouse-presence record.
+    DB 4 DUP (0x55) ; E60h PMR1 mouse presence
 TIMES (VARS_OFFS+0xE70)-($-$$) DB 0x55
     DB 16 DUP (0x55) ; USB gamepad snapshot (separate from PMR1 mouse)
 

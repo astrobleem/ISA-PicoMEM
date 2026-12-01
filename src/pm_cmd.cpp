@@ -128,6 +128,7 @@ If not, see <https://www.gnu.org/licenses/>.
 #if PM2_PMR1
 #include "inputs/pmr_mouse.h"
 #include "inputs/pmr_gamepad.h"
+#include "inputs/pmr_wheel.h"
 
 static pmr_gamepad::Input gamepad;
 
@@ -136,6 +137,35 @@ extern "C" void pmr_gamepad_report(uint8_t dev, uint8_t instance, uint8_t x,
 {
     gamepad.dev = dev; gamepad.instance = instance;
     gamepad.x = x; gamepad.y = y; gamepad.buttons = buttons;
+}
+
+static pmr_wheel::Input wheel_input;
+static uint32_t usb_mice;  // 7 usable USB addresses, up to 4 interfaces
+
+static uint32_t mouse_mask(uint8_t dev, uint8_t inst)
+{
+    return dev && dev < 8 && inst < 4 ? 1u << (dev * 4 + inst) : 0;
+}
+
+extern "C" void pmr_usb_mouse_mount(uint8_t dev, uint8_t inst)
+{
+    usb_mice |= mouse_mask(dev, inst);
+}
+
+extern "C" void pmr_usb_mouse_unmount(uint8_t dev, uint8_t inst)
+{
+    usb_mice &= ~mouse_mask(dev, inst);
+}
+
+extern "C" void pmr_usb_mouse_report(uint8_t dev, uint8_t inst, int8_t x,
+                                     int8_t y, int8_t wheel, uint8_t buttons)
+{
+    pmr_usb_mouse_mount(dev, inst);
+    volatile uint8_t *r = PM_DP_RAM + PMR_MOUSE_OFFSET;
+    wheel_input.report(pmr_wheel::valid(r, BV_BootCount) &&
+                       r[pmr_mouse::request] == pmr_wheel::request &&
+                       r[pmr_mouse::state] == pmr_wheel::active,
+                       x, y, wheel, buttons);
 }
 #endif
 
@@ -3455,7 +3485,8 @@ if (USB_Host_Enabled)
   pm_keyboard_tick();
 
 #if PM2_PMR1
-  if (!pmr_mouse::tick(PM_DP_RAM + PMR_MOUSE_OFFSET, BV_BootCount, pm_mouse))
+  if (!pmr_wheel::tick(PM_DP_RAM + PMR_MOUSE_OFFSET, BV_BootCount, pm_mouse,
+                       wheel_input, usb_mice != 0))
 #endif
   if (pm_mouse.event&&MOUSE_Enabled)
    {
